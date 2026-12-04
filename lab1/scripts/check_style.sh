@@ -13,7 +13,7 @@ if grep -RInE '\b(temp|tmp|buffer|help|k1|k2|bcv|draft3)\b' include src cli; the
     exit 1
 fi
 if find "${source_dirs[@]}" -type f \( -name '*.h' -o -name '*.cpp' \) -print0 |
-   xargs -0 awk 'length($0) > 150 { printf "%s:%d: строка длиннее 150 символов\n", FILENAME, FNR; failed=1 } END { exit failed }'; then
+   xargs -0 perl -CSD -Mutf8 -ne 'chomp; if (length($_) > 150) { print "$ARGV:$.: строка длиннее 150 символов\n"; $failed = 1 } close ARGV if eof; END { exit($failed ? 1 : 0) }'; then
     :
 else
     exit 1
