@@ -182,7 +182,7 @@ jobs:
           retention-days: 30
 
   package:
-    name: Package static Linux CLI
+    name: Build static Linux CLI
     runs-on: ubuntu-latest
     needs: [format-lint, build-test, sanitizers, coverage, docs]
     steps:
@@ -202,23 +202,40 @@ jobs:
         run: cmake -S lab1 -B lab1/build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DLAB1_BUILD_TESTS=OFF -DLAB1_STATIC=ON
       - name: Build static executable
         run: cmake --build lab1/build-release --parallel 2
-      - name: Create package and checksums
+      - name: Prepare Linux executable
         run: |
-          mkdir -p package
-          cp lab1/build-release/bin/lab1_cli package/lab1_cli
-          strip package/lab1_cli
-          cp lab1/scripts/smoke_test.sh package/smoke_test.sh
-          cp -r lab1/docs/demo package/demo
-          cp README.md package/README.md
-          tar -czf lab1-cli-linux-x86_64.tar.gz -C package .
-          sha256sum lab1-cli-linux-x86_64.tar.gz > SHA256SUMS
-      - name: Upload CLI package and checksum
+          cp lab1/build-release/bin/lab1_cli lab1_cli-linux-x86_64
+          strip lab1_cli-linux-x86_64
+      - name: Upload Linux executable
         uses: actions/upload-artifact@v4
         with:
-          name: lab1-cli
-          path: |
-            lab1-cli-linux-x86_64.tar.gz
-            SHA256SUMS
+          name: lab1-cli-linux
+          path: lab1_cli-linux-x86_64
+          if-no-files-found: error
+          retention-days: 30
+
+  package-macos:
+    name: Build macOS CLI (arm64 and x86_64)
+    runs-on: macos-latest
+    needs: [format-lint, build-test, sanitizers, coverage, docs]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Configure universal Release
+        run: cmake -S lab1 -B lab1/build-macos -DCMAKE_BUILD_TYPE=Release -DLAB1_BUILD_TESTS=OFF -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+      - name: Build executable
+        run: cmake --build lab1/build-macos --parallel 3
+      - name: Prepare macOS executable
+        run: |
+          cp lab1/build-macos/bin/lab1_cli lab1_cli-macos-universal
+          lipo -info lab1_cli-macos-universal
+      - name: Smoke test on macOS
+        run: bash lab1/scripts/smoke_test.sh ./lab1_cli-macos-universal
+      - name: Upload macOS executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: lab1-cli-macos
+          path: lab1_cli-macos-universal
           if-no-files-found: error
           retention-days: 30
 
@@ -229,67 +246,111 @@ jobs:
     container:
       image: ubuntu:22.04
     steps:
-      - name: Download package artifact
+      - name: Install git for checkout
+        run: apt-get update && apt-get install -y git
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Download Linux executable
         uses: actions/download-artifact@v4
         with:
-          name: lab1-cli
-      - name: Extract and run smoke tests without development tools
+          name: lab1-cli-linux
+      - name: Run smoke tests without development tools
         run: |
-          tar -xzf lab1-cli-linux-x86_64.tar.gz
-          chmod +x ./lab1_cli ./smoke_test.sh
-          ./smoke_test.sh ./lab1_cli
+          chmod +x ./lab1_cli-linux-x86_64
+          bash lab1/scripts/smoke_test.sh ./lab1_cli-linux-x86_64
 
   release:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
-    needs: smoke-clean-container
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [smoke-clean-container, package-macos]
+    if: github.event_name == 'push'
     permissions:
       contents: write
     steps:
-      - name: Download CLI package
+      - name: Download Linux executable
         uses: actions/download-artifact@v4
         with:
-          name: lab1-cli
+          name: lab1-cli-linux
+          path: release-assets
+      - name: Download macOS executable
+        uses: actions/download-artifact@v4
+        with:
+          name: lab1-cli-macos
           path: release-assets
       - name: Download documentation archive
         uses: actions/download-artifact@v4
         with:
           name: lab1-docs-zip
           path: release-assets
-      - name: Publish assets
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            release-assets/lab1-cli-linux-x86_64.tar.gz
-            release-assets/SHA256SUMS
-            release-assets/lab1-docs.zip
-          generate_release_notes: true
+      - name: Create checksums
+        working-directory: release-assets
+        run: sha256sum lab1_cli-linux-x86_64 lab1_cli-macos-universal lab1-docs.zip > SHA256SUMS
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat > notes.md <<'EOF'
+          Готовые программы, Docker не нужен.
+
+          macOS (Apple Silicon и Intel), в Терминале из папки с файлом:
+
+              chmod +x lab1_cli-macos-universal
+              ./lab1_cli-macos-universal
+
+          Если macOS блокирует запуск скачанного файла:
+
+              xattr -d com.apple.quarantine lab1_cli-macos-universal
+
+          Linux x86_64: chmod +x lab1_cli-linux-x86_64 && ./lab1_cli-linux-x86_64
+
+          SHA256SUMS: контрольные суммы файлов. lab1-docs.zip: HTML-документация Doxygen.
+          Source code (zip) и Source code (tar.gz) GitHub добавляет к любому релизу сам, это исходники коммита.
+          EOF
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
+              gh release upload "${GITHUB_REF_NAME}" release-assets/* --repo "${GITHUB_REPOSITORY}" --clobber
+            else
+              gh release create "${GITHUB_REF_NAME}" release-assets/* --repo "${GITHUB_REPOSITORY}" --verify-tag \
+                --title "${GITHUB_REF_NAME}" --notes-file notes.md --latest
+            fi
+          else
+            gh release delete latest --repo "${GITHUB_REPOSITORY}" --cleanup-tag --yes || true
+            gh release create latest release-assets/* --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --prerelease \
+              --title "Последняя сборка (${GITHUB_REF_NAME}, ${GITHUB_SHA::7})" --notes-file notes.md
+          fi
 
   verify-release:
-    name: Download and verify published release
-    runs-on: ubuntu-latest
+    name: Download and verify published release (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     needs: release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push'
     permissions:
       contents: read
-    container:
-      image: ubuntu:22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            asset: lab1_cli-linux-x86_64
+          - os: macos-latest
+            asset: lab1_cli-macos-universal
     steps:
-      - name: Install curl and certificates
-        run: apt-get update && apt-get install -y curl ca-certificates tar coreutils
-      - name: Download release assets
+      - name: Checkout repository for demo scenarios
+        uses: actions/checkout@v4
+      - name: Download published assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPOSITORY: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          ASSET: ${{ matrix.asset }}
         run: |
-          curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -o lab1-cli-linux-x86_64.tar.gz "https://github.com/${REPOSITORY}/releases/download/${RELEASE_TAG}/lab1-cli-linux-x86_64.tar.gz"
-          curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -o SHA256SUMS "https://github.com/${REPOSITORY}/releases/download/${RELEASE_TAG}/SHA256SUMS"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then tag="${GITHUB_REF_NAME}"; else tag="latest"; fi
+          base="https://github.com/${REPOSITORY}/releases/download/${tag}"
+          curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -o "${ASSET}" "${base}/${ASSET}"
+          curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" -o SHA256SUMS "${base}/SHA256SUMS"
       - name: Verify checksum and run published binary
+        env:
+          ASSET: ${{ matrix.asset }}
         run: |
-          sha256sum -c SHA256SUMS
-          mkdir -p published
-          tar -xzf lab1-cli-linux-x86_64.tar.gz -C published
-          chmod +x published/lab1_cli published/smoke_test.sh
-          published/smoke_test.sh published/lab1_cli
+          grep " ${ASSET}$" SHA256SUMS | shasum -a 256 -c -
+          chmod +x "${ASSET}"
+          bash lab1/scripts/smoke_test.sh "./${ASSET}"

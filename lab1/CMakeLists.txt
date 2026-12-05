@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(lab1 VERSION 1.0.1 LANGUAGES CXX)
+project(lab1 VERSION 1.0.2 LANGUAGES CXX)
 
 option(LAB1_BUILD_TESTS "Build unit tests" ON)
 option(LAB1_SANITIZE "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)

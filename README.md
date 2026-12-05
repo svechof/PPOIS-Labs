@@ -44,16 +44,23 @@ open lab1/docs/html/index.html
 
 ## Релизы и артефакты
 
-Workflow в `.github/workflows/lab1.yml` собирает архив `lab1-cli-linux-x86_64.tar.gz` при отправке тега версии с префиксом `v`. Архив сохраняется в артефактах запуска GitHub Actions и прикрепляется к GitHub Release.
+После каждого push в `main` или `feature/lab1` (если менялись файлы в `lab1`, `README.md` или workflow) и успешных проверок workflow `.github/workflows/lab1.yml` автоматически публикует в **Releases** пре-релиз `latest`. Он пересоздаётся при каждом push и содержит готовые программы без установки чего-либо:
 
-После проверки изменений и успешных CI-проверок релиз запускается тегом. Номер версии каждый раз новый, уже использованный тег повторно ставить нельзя:
+- `lab1_cli-macos-universal`: macOS, Apple Silicon и Intel;
+- `lab1_cli-linux-x86_64`: статическая сборка для Linux;
+- `SHA256SUMS`: контрольные суммы;
+- `lab1-docs.zip`: HTML-документация Doxygen.
+
+Тег версии (`git tag v1.0.2 && git push origin v1.0.2`) публикует отдельный релиз с этим номером. Использованный тег повторно ставить нельзя. «Source code (zip)» и «Source code (tar.gz)» GitHub добавляет к любому релизу сам, это исходники коммита.
+
+Запуск на macOS из папки со скачанным файлом:
 
 ```bash
-git tag v1.0.1
-git push origin v1.0.1
+chmod +x lab1_cli-macos-universal
+./lab1_cli-macos-universal
 ```
 
-Артефакт GitHub Actions хранится ограниченное время; прикреплённый к опубликованному релизу архив остаётся доступен в разделе **Releases**.
+Если macOS блокирует скачанный файл: `xattr -d com.apple.quarantine lab1_cli-macos-universal`.
 
 ## Проверка по чеклисту
 
@@ -116,17 +123,13 @@ bash lab1/scripts/coverage.sh lab1/build-coverage project
 
 **CI проверяет качество кода.** В том же запуске зелёная задача `Format and static analysis`.
 
-**CI собирает артефакт и публикует его в Releases.** Тег версии запускает публикацию:
+**CI собирает артефакт и публикует его в Releases.** Каждый push в `main` или `feature/lab1` публикует релиз `latest`, тег версии публикует релиз с номером (команды в разделе «Релизы и артефакты»). Проверка: вкладка Actions, задачи `Publish GitHub Release` и `Download and verify published release`.
+
+**Артефакт из Releases запускается независимо от среды разработки.** Скачать с вкладки Releases и запустить без Docker (macOS):
 
 ```bash
-git tag v1.0.1
-git push origin v1.0.1
-```
-
-**Артефакт из Releases запускается независимо от среды разработки.** Скачать архив с вкладки Releases и распаковать:
-
-```bash
-tar xzf lab1-cli-linux-x86_64.tar.gz
+chmod +x lab1_cli-macos-universal
+./lab1_cli-macos-universal
 ```
 
 ### 3. Консольный интерфейс
