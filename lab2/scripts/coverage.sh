@@ -19,8 +19,11 @@ case "$scope" in
         exit 2
         ;;
 esac
+report="coverage/${scope}.txt"
+status=0
 gcovr --root . --object-directory "$build_dir" \
     "${filters[@]}" \
     --exclude 'cli/main\.cpp' --exclude 'tests/.*' --exclude '.deps/.*' \
-    --exclude-throw-branches --print-summary \
-    --html-details "coverage/${scope}.html" --fail-under-line 90.01
+    --txt "$report" --fail-under-line 90.01 || status=$?
+cat "$report"
+exit "$status"
