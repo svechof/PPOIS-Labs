@@ -346,7 +346,7 @@ cmake --build lab2/build --parallel
 ctest --test-dir lab2/build --output-on-failure
 ```
 
-**Покрытие больше 90%.** Отдельная сборка с инструментацией, отчёт в `lab2/coverage/project.html`:
+**Покрытие больше 90%.** Отдельная сборка с инструментацией. Скрипт выводит в консоль покрытие строк по файлам и сохраняет текстовый отчёт в `lab2/coverage/project.txt`:
 
 ```bash
 cmake -S lab2 -B lab2/build-coverage -DCMAKE_BUILD_TYPE=Debug -DLAB2_COVERAGE=ON
