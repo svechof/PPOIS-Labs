@@ -1,0 +1,49 @@
+# Конфигурация Doxygen для документации API лабораторной работы.
+DOXYFILE_ENCODING      = UTF-8
+PROJECT_NAME           = "Lab 2 — C++17"
+PROJECT_BRIEF          = "Аудио коллекция"
+OUTPUT_LANGUAGE = Russian
+OUTPUT_DIRECTORY       = lab2/docs
+INPUT                  = lab2/include lab2/cli lab2/README.md
+FILE_PATTERNS          = *.h *.cpp *.md
+RECURSIVE              = YES
+EXCLUDE                = lab2/build lab2/build-* lab2/.deps lab2/tests lab2/coverage lab2/docs
+EXCLUDE_PATTERNS       = */build/* */.deps/* */coverage/* */docs/*
+USE_MDFILE_AS_MAINPAGE = lab2/README.md
+MARKDOWN_SUPPORT       = YES
+GENERATE_HTML           = YES
+HTML_OUTPUT             = html
+GENERATE_LATEX          = NO
+EXTRACT_ALL             = NO
+EXTRACT_PRIVATE         = NO
+EXTRACT_STATIC          = NO
+WARN_IF_UNDOCUMENTED    = YES
+WARN_NO_PARAMDOC        = NO
+WARN_AS_ERROR           = YES
+WARN_FORMAT             = "$file:$line: $text"
+QUIET                   = NO
+WARNINGS                = YES
+WARN_IF_DOC_ERROR       = YES
+WARN_IF_INCOMPLETE_DOC  = YES
+FULL_PATH_NAMES         = YES
+STRIP_FROM_PATH         = lab2/include lab2/cli
+ENABLE_PREPROCESSING    = YES
+MACRO_EXPANSION         = NO
+SORT_MEMBER_DOCS        = YES
+SOURCE_BROWSER          = NO
+INLINE_SOURCES          = NO
+GENERATE_TREEVIEW       = YES
+HAVE_DOT                = YES
+DOT_IMAGE_FORMAT        = svg
+# Диаграммы классов и связей
+CLASS_GRAPH             = YES
+COLLABORATION_GRAPH     = YES
+GRAPHICAL_HIERARCHY     = YES
+
+# Диаграммы зависимостей файлов
+INCLUDE_GRAPH           = YES
+INCLUDED_BY_GRAPH       = YES
+DIRECTORY_GRAPH         = YES
+
+# Не прятать содержимое диаграмм за динамическими секциями
+HTML_DYNAMIC_SECTIONS   = NO

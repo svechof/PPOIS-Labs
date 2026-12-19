@@ -23,6 +23,20 @@ lab1/.deps/
 .idea/
 *.user
 *.swp
-*~
+
+# vcpkg
+vcpkg_installed/
+
+# debug information files
+*.dwo
+
+# test output & cache
+Testing/
+.cache/
+
+# macOS and generated files
 .DS_Store
-compile_commands.json
+.deps/
+coverage/
+docs/html/
+docs/latex/
